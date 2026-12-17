@@ -123,6 +123,99 @@ def _handle_hand_example(payload: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _miller_rabin_steps(candidate: int) -> Dict[str, Any]:
+    """Minh họa các vòng cơ số cố định cho số nguyên tố lẻ trong ví dụ tính tay."""
+    odd_part = candidate - 1
+    power_of_two = 0
+    while odd_part % 2 == 0:
+        odd_part //= 2
+        power_of_two += 1
+
+    rows = []
+    for base in (2, 3, 5):
+        if base > candidate - 2:
+            continue
+        residues = [mod_exp(base, odd_part, candidate)]
+        if residues[0] != 1:
+            while len(residues) < power_of_two and residues[-1] != candidate - 1:
+                residues.append(mod_exp(residues[-1], 2, candidate))
+        passed = residues[0] == 1 or residues[-1] == candidate - 1
+        rows.append([base, " → ".join(map(str, residues)), "Đạt" if passed else "Không đạt"])
+
+    return {
+        "title": f"Miller–Rabin với {candidate}",
+        "description": (
+            f"{candidate} − 1 = 2^{power_of_two} × {odd_part}. "
+            + ("Dãy bắt đầu bằng a^u mod n, với u là phần lẻ." if rows else "3 là trường hợp cơ sở.")
+        ),
+        "columns": ["Cơ số a", "Dãy phần dư", "Kết quả vòng"],
+        "rows": rows,
+    }
+
+
+def _euclid_steps(a: int, b: int) -> Dict[str, Any]:
+    rows = []
+    dividend, divisor = a, b
+    old_x, x = 1, 0
+    old_y, y = 0, 1
+    while divisor:
+        quotient, remainder = divmod(dividend, divisor)
+        next_x = old_x - quotient * x
+        next_y = old_y - quotient * y
+        rows.append([dividend, divisor, quotient, remainder, next_x, next_y])
+        dividend, divisor = divisor, remainder
+        old_x, x = x, next_x
+        old_y, y = y, next_y
+
+    g, coefficient_x, coefficient_y = extended_gcd(a, b)
+    return {
+        "title": "Euclid mở rộng",
+        "description": f"{a} × ({coefficient_x}) + {b} × ({coefficient_y}) = {g}.",
+        "columns": ["Số bị chia", "Số chia", "Thương", "Dư", "Hệ số của e", "Hệ số của φ(n)"],
+        "rows": rows,
+    }
+
+
+def _square_and_multiply_steps(base: int, exponent: int, modulus: int) -> Dict[str, Any]:
+    rows = []
+    factor = base % modulus
+    accumulator = 1
+    for index in range(exponent.bit_length()):
+        bit = (exponent >> index) & 1
+        if bit:
+            accumulator = (accumulator * factor) % modulus
+        rows.append([index, bit, factor, accumulator])
+        factor = mod_exp(factor, 2, modulus)
+
+    return {
+        "title": "Bình phương và nhân khi mã hóa",
+        "description": f"{base}^{exponent} mod {modulus} = {accumulator}. Đọc bit từ phải sang trái.",
+        "columns": ["Vị trí bit", "Giá trị bit", "Lũy thừa đang xét", "Tích lũy sau bước"],
+        "rows": rows,
+    }
+
+
+def _handle_rsa_trace(payload: Dict[str, Any]) -> Dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("Nội dung yêu cầu phải là một đối tượng JSON.")
+    if any(type(payload.get(field, 0)) is not int for field in ("p", "q", "e", "m")):
+        raise ValueError("p, q, e và m phải là số nguyên.")
+
+    if not 1 <= payload.get("e", 17) <= 2**53 - 1:
+        raise ValueError("Số mũ e phải nằm trong đoạn [1, 9.007.199.254.740.991].")
+
+    example = _handle_hand_example(payload)
+    return {
+        **example,
+        "steps": [
+            _miller_rabin_steps(example["p"]),
+            _miller_rabin_steps(example["q"]),
+            _euclid_steps(example["e"], example["phi"]),
+            _square_and_multiply_steps(example["m"], example["e"], example["n"]),
+        ],
+    }
+
+
 def _handle_attack_small_e(payload: Dict[str, Any]) -> Dict[str, Any]:
     mode = str(payload.get("mode", "direct"))
     plaintext = str(payload.get("plaintext", "SECRET_E3"))
@@ -385,7 +478,7 @@ class DT08RequestHandler(BaseHTTPRequestHandler):
 
     def _send_file(self, file_path: Path) -> None:
         if not file_path.exists() or not file_path.is_file():
-            self.send_error(HTTPStatus.NOT_FOUND, "Không tìm thấy tệp yêu cầu.")
+            self.send_error(HTTPStatus.NOT_FOUND, explain="Không tìm thấy tệp yêu cầu.")
             return
         mime, _ = mimetypes.guess_type(str(file_path))
         content_type = mime or "application/octet-stream"
@@ -423,7 +516,7 @@ class DT08RequestHandler(BaseHTTPRequestHandler):
         rel = "index.html" if path in ("/", "") else path.lstrip("/")
         candidate = (WEB_DIR / rel).resolve()
         if WEB_DIR.resolve() not in candidate.parents and candidate != WEB_DIR.resolve():
-            self.send_error(HTTPStatus.FORBIDDEN, "Truy cập không hợp lệ.")
+            self.send_error(HTTPStatus.FORBIDDEN, explain="Truy cập không hợp lệ.")
             return
         self._send_file(candidate)
 
@@ -434,6 +527,7 @@ class DT08RequestHandler(BaseHTTPRequestHandler):
         routes: Dict[str, Any] = {
             "/api/rsa/demo": _handle_rsa_demo,
             "/api/rsa/hand-example": _handle_hand_example,
+            "/api/rsa/trace": _handle_rsa_trace,
             "/api/attack/small-e": _handle_attack_small_e,
             "/api/attack/common-mod": _handle_attack_common_mod,
             "/api/attack/factoring": _handle_attack_factoring,

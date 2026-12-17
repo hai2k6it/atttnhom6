@@ -24,7 +24,7 @@ async function postJson(url, payload) {
   return data;
 }
 
-function renderPanel(el, title, metaRight, rows, state = "ok") {
+function renderPanel(el, title, metaRight, rows, state = "ok", isResult = true) {
   el.classList.remove("hidden", "state-ok", "state-alert");
   el.classList.add(state === "alert" ? "state-alert" : "state-ok");
 
@@ -40,6 +40,67 @@ function renderPanel(el, title, metaRight, rows, state = "ok") {
     </div>
     <table class="kv-table"><tbody>${rowsHtml}</tbody></table>
   `;
+  if (el.hasAttribute("data-copy-result") && isResult) {
+    addCopyButton(el);
+  }
+}
+
+function addCopyButton(panel) {
+  panel.querySelector(".result-header").insertAdjacentHTML("beforeend", `
+    <div class="result-copy">
+      <button type="button" class="btn-outline btn-sm">Sao chép kết quả</button>
+      <span role="status"></span>
+    </div>
+  `);
+  const actions = panel.querySelector(".result-copy");
+  const status = actions.querySelector('[role="status"]');
+  actions.querySelector("button").addEventListener("click", async () => {
+    const header = [...panel.querySelector(".result-header").children]
+      .filter((element) => element !== actions)
+      .map((element) => element.textContent.trim())
+      .filter(Boolean)
+      .join(" — ");
+    const formatRows = (table) => [...table.rows].map((row) =>
+      [...row.cells].map((cell) => {
+        const copy = cell.cloneNode(true);
+        copy.querySelectorAll("sup").forEach((power) => power.replaceWith(`^${power.textContent}`));
+        copy.querySelectorAll("br").forEach((breakLine) => breakLine.replaceWith("\n"));
+        return copy.textContent.trim();
+      }).join("\t")
+    );
+    const lines = [header, ...formatRows(panel.querySelector(".kv-table"))];
+    panel.querySelectorAll(".trace-steps details").forEach((step) => {
+      lines.push("", step.querySelector("summary").textContent, step.querySelector("p").textContent);
+      const table = step.querySelector("table");
+      if (table) lines.push(...formatRows(table));
+    });
+    status.textContent = "";
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      status.textContent = "Đã sao chép.";
+    } catch {
+      status.textContent = "Không thể sao chép. Hãy chọn văn bản và nhấn Ctrl+C.";
+    }
+  });
+}
+
+function renderTraceSteps(panel, steps) {
+  const sections = steps.map(({ title, description, columns, rows }) => {
+    const headings = columns.map((column) => `<th scope="col">${escapeHtml(column)}</th>`).join("");
+    const body = rows.map((row) =>
+      `<tr>${row.map((value) => `<td>${escapeHtml(value)}</td>`).join("")}</tr>`
+    ).join("");
+    const table = rows.length ? `
+      <div class="table-scroll" tabindex="0" aria-label="${escapeHtml(title)}">
+        <table class="editorial-table">
+          <thead><tr>${headings}</tr></thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+    ` : "";
+    return `<details><summary>${escapeHtml(title)}</summary><p>${escapeHtml(description)}</p>${table}</details>`;
+  }).join("");
+  panel.insertAdjacentHTML("beforeend", `<div class="trace-steps">${sections}</div>`);
 }
 
 function renderError(el, message) {
@@ -48,7 +109,8 @@ function renderError(el, message) {
     "LỖI ĐẦU VÀO",
     "400 BAD REQUEST",
     [["Chi tiết", escapeHtml(message)]],
-    "alert"
+    "alert",
+    false
   );
 }
 
@@ -110,8 +172,10 @@ document.getElementById("form-rsa-demo").addEventListener("submit", async (e) =>
 document.getElementById("form-hand").addEventListener("submit", async (e) => {
   e.preventDefault();
   const out = document.getElementById("out-hand");
+  const btn = e.target.querySelector("button");
+  btn.disabled = true;
   try {
-    const d = await postJson("/api/rsa/hand-example", {
+    const d = await postJson("/api/rsa/trace", {
       p: Number(document.getElementById("hand-p").value),
       q: Number(document.getElementById("hand-q").value),
       e: Number(document.getElementById("hand-e").value),
@@ -129,8 +193,11 @@ document.getElementById("form-hand").addEventListener("submit", async (e) => {
       ],
       "ok"
     );
+    renderTraceSteps(out, d.steps);
   } catch (err) {
     renderError(out, err.message);
+  } finally {
+    btn.disabled = false;
   }
 });
 

@@ -461,6 +461,8 @@ button:disabled {
 
 .result-header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   justify-content: space-between;
   align-items: baseline;
   padding-bottom: 10px;
@@ -468,6 +470,43 @@ button:disabled {
   border-bottom: 1px solid var(--rule);
   font-family: var(--font-mono);
   font-size: 12px;
+}
+
+.result-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.result-copy [role="status"] {
+  color: var(--muted);
+}
+
+.trace-steps {
+  margin-top: 16px;
+}
+
+.trace-steps details {
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.trace-steps summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.trace-steps p {
+  margin: 8px 0;
+}
+
+.trace-steps .editorial-table {
+  min-width: 27rem;
+}
+
+.trace-steps td {
+  white-space: nowrap;
 }
 
 .status-text-ok {

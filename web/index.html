@@ -130,7 +130,7 @@
                 <button type="submit" class="btn-accent">Sinh khóa &amp; Thực thi</button>
               </div>
             </form>
-            <div id="out-rsa-demo" class="output-panel hidden"></div>
+            <div id="out-rsa-demo" class="output-panel hidden" data-copy-result></div>
           </div>
         </section>
 
@@ -138,21 +138,21 @@
           <div class="block-label">
             <span class="mono-tag">1.2</span>
             <h3>Ví dụ tính tay tham số nhỏ</h3>
-            <p>Khớp trực tiếp ví dụ lý thuyết trong báo cáo (<code>p=61, q=53, e=17</code>) và cho phép đổi tham số khi vấn đáp.</p>
+            <p>Thử ví dụ <code>p=61, q=53, e=17</code>, rồi mở từng bảng để xem các bước của ba thuật toán.</p>
           </div>
           <div class="block-body">
             <form id="form-hand" class="editorial-form">
               <div class="field-grid-4">
-                <label><span>p</span><input id="hand-p" type="number" value="61" /></label>
-                <label><span>q</span><input id="hand-q" type="number" value="53" /></label>
-                <label><span>e</span><input id="hand-e" type="number" value="17" /></label>
-                <label><span>m</span><input id="hand-m" type="number" value="65" /></label>
+                <label><span>p</span><input id="hand-p" type="number" value="61" min="3" max="1000000" required /></label>
+                <label><span>q</span><input id="hand-q" type="number" value="53" min="3" max="1000000" required /></label>
+                <label><span>e</span><input id="hand-e" type="number" value="17" min="1" max="9007199254740991" required /></label>
+                <label><span>m</span><input id="hand-m" type="number" value="65" min="0" required /></label>
               </div>
               <div class="action-row">
                 <button type="submit" class="btn-outline">Tính từng tham số</button>
               </div>
             </form>
-            <div id="out-hand" class="output-panel hidden"></div>
+            <div id="out-hand" class="output-panel hidden" data-copy-result></div>
           </div>
         </section>
       </article>
